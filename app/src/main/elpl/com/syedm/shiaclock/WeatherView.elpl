@@ -1,0 +1,133 @@
+package com.syedm.shiaclock
+
+use android.content.Context
+use android.content.SharedPreferences
+use android.util.AttributeSet
+use android.view.View
+use android.graphics.Canvas
+use android.graphics.Paint
+use android.graphics.Color
+use java.lang.Math
+use org.json.JSONObject
+use org.json.JSONArray
+
+public class WeatherView extends View {
+
+    let paint: Paint
+
+    public function WeatherView(Context context, AttributeSet attrs) {
+        super(context, attrs)
+        paint be new Paint(1)
+    }
+
+    @override
+    protected function onDraw(Canvas canvas): Void {
+        super.onDraw(canvas)
+        let ctx: Context be getContext()
+        let prefs: SharedPreferences be ctx.getSharedPreferences("shia_clock_prefs", 0)
+        let w: Int be getWidth()
+        let h: Int be getHeight()
+        let u: Double be Math.min(w divide 100.0, h divide 158.0)
+        let mid: Double be w divide 2.0
+        let start: Double be mid subtract (u multiply 46.0)
+
+        text(canvas, prefs.getString("city", "--"), mid, u multiply 9.0, u multiply 5.5, "#8BE9FD")
+        text(canvas, prefs.getString("country", ""), mid, u multiply 15.0, u multiply 4.0, "#B8C4DC")
+
+        try {
+            let root: JSONObject be new JSONObject(prefs.getString("wjson", ""))
+            let current: JSONObject be root.getJSONObject("current")
+            let temp: Double be current.getDouble("temperature_2m")
+
+            text(canvas, "" Math.round(temp) "°C", mid, u multiply 33.0, u multiply 17.0, "#FFFFFF")
+            text(canvas, "" Math.round((temp multiply 1.8) add 32.0) "°F  /  " Math.round(temp add 273.15) "K", mid, u multiply 40.0, u multiply 4.2, "#9AA3BC")
+            let symbol: String be icon(current.getInt("weather_code"), current.getInt("is_day"))
+            text(canvas, symbol, mid, u multiply 55.0, u multiply 12.0, "#FFFFFF")
+
+            let hourly: JSONObject be root.getJSONObject("hourly")
+            let hours: JSONArray be hourly.getJSONArray("time")
+            let temps: JSONArray be hourly.getJSONArray("temperature_2m")
+            let codes: JSONArray be hourly.getJSONArray("weather_code")
+            let i: Int be 0
+            while (i is less than 6 and i is less than hours.length()) {
+                let left: Double be start add (i multiply u multiply 15.5)
+                let centre: Double be left add (u multiply 7.0)
+                box(canvas, left, u multiply 61.0, left add (u multiply 14.0), u multiply 87.0, u)
+                let stamp: String be hours.getString(i)
+                text(canvas, stamp.substring(11), centre, u multiply 68.0, u multiply 3.4, "#8BE9FD")
+                text(canvas, icon(codes.getInt(i), 1), centre, u multiply 76.0, u multiply 5.5, "#FFFFFF")
+                text(canvas, "" Math.round(temps.getDouble(i)) "°", centre, u multiply 84.0, u multiply 4.5, "#FFFFFF")
+                i pels 1
+            }
+
+            metric(canvas, start, 91.0, u, "Feels like " Math.round(current.getDouble("apparent_temperature")) "°C", "#FFF7E8")
+            metric(canvas, mid add u, 91.0, u, "Humidity " current.getInt("relative_humidity_2m") "%", "#FFF7E8")
+            metric(canvas, start, 104.0, u, "Wind " Math.round(current.getDouble("wind_speed_10m")) " km/h", "#FFF7E8")
+
+            let daily: JSONObject be root.getJSONObject("daily")
+            let days: JSONArray be daily.getJSONArray("time")
+            let highs: JSONArray be daily.getJSONArray("temperature_2m_max")
+            let lows: JSONArray be daily.getJSONArray("temperature_2m_min")
+            let sky: JSONArray be daily.getJSONArray("weather_code")
+            text(canvas, "3-DAY FORECAST", mid, u multiply 123.0, u multiply 4.0, "#E8BE63")
+                       let k: Int
+                       while (k is less than 3 and k is less than days.length()) {
+                           let dayLeft: Double be start add (k multiply u multiply 31.0)
+                           let dayCentre: Double be dayLeft add (u multiply 14.5)
+                           box(canvas, dayLeft, u multiply 127.0, dayLeft add (u multiply 29.0), u multiply 154.0, u)
+                           let date: String be days.getString(k)
+                           text(canvas, date.substring(8) "/" date.substring(5, 7), dayCentre, u multiply 134.0, u multiply 3.8, "#8BE9FD")
+                           text(canvas, icon(sky.getInt(k), 1), dayCentre, u multiply 143.0, u multiply 6.5, "#FFFFFF")
+                           text(canvas, "" Math.round(highs.getDouble(k)) "° / " Math.round(lows.getDouble(k)) "°", dayCentre, u multiply 151.0, u multiply 4.0, "#FFFFFF")
+                           k pels 1
+                       }
+        } catch noWeather {
+            text(canvas, "Weather loading…", mid, u multiply 40.0, u multiply 4.5, "#9AA3BC")
+        }
+
+        try {
+            let air: JSONObject be new JSONObject(prefs.getString("ajson", ""))
+            let now: JSONObject be air.getJSONObject("current")
+            let aqi: Int be now.getInt("us_aqi")
+            let color: String be "#8CE99A"
+            if (aqi is greater than 50) then { color be "#FFD166" }
+            if (aqi is greater than 100) then { color be "#FF6B6B" }
+            metric(canvas, mid add u, 104.0, u, "AQI " aqi, color)
+        } catch noAir {
+            metric(canvas, mid add u, 104.0, u, "AQI --", "#9AA3BC")
+        }
+
+        let delay: Long be 5000
+
+        postInvalidateDelayed(delay)
+    }
+
+    function text(Canvas canvas, String value, Double centre, Double y, Double size, String color): Void {
+        paint.setColor(Color.parseColor(color))
+        paint.setTextSize((Float) size)
+        let half: Double be paint.measureText(value) divide 2.0
+        canvas.drawText(value, (Float) (centre subtract half), (Float) y, paint)
+    }
+
+    function box(Canvas canvas, Double left, Double top, Double right, Double bottom, Double u): Void {
+        paint.setColor(Color.parseColor("#22FFFFFF"))
+        canvas.drawRoundRect((Float) left, (Float) top, (Float) right, (Float) bottom, (Float) (u multiply 3.0), (Float) (u multiply 3.0), paint)
+    }
+
+    function metric(Canvas canvas, Double left, Double row, Double u, String value, String color): Void {
+        box(canvas, left, u multiply row, left add (u multiply 45.0), u multiply (row add 11.0), u)
+        text(canvas, value, left add (u multiply 22.5), u multiply (row add 7.0), u multiply 3.8, color)
+    }
+
+    function icon(Int code, Int day): String {
+        if (code is greater than or equal to 95) then { return "⛈️" }
+        if (code is greater than or equal to 80 and code is less than or equal to 82) then { return "🌦️" }
+        if ((code is greater than or equal to 71 and code is less than or equal to 77) or code is greater than or equal to 85) then { return "🌨️" }
+        if (code is greater than or equal to 51) then { return "🌧️" }
+        if (code is greater than or equal to 45) then { return "🌫️" }
+        if (code is equal to 3) then { return "☁️" }
+        if (code is greater than or equal to 1) then { return "⛅" }
+        if (day is equal to 0) then { return "🌙" }
+        return "☀️"
+    }
+}

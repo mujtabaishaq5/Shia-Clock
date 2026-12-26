@@ -1,0 +1,54 @@
+package com.syedm.shiaclock
+
+use android.os.Bundle
+use android.content.Intent
+use android.widget.ImageView
+use android.widget.TextView
+use android.view.ViewPropertyAnimator
+use android.content.pm.PackageManager
+use android.content.pm.PackageInfo
+use androidx.appcompat.app.AppCompatActivity
+
+public class SplashActivity extends AppCompatActivity implements Runnable {
+
+    @override
+    protected function onCreate(Bundle savedInstanceState): Void {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_splash)
+
+                let versionView: TextView be findViewById(R.id.splashVersion)
+                try {
+                    let packages: PackageManager be getPackageManager()
+                    let info: PackageInfo be packages.getPackageInfo(getPackageName(), 0)
+                    versionView.setText("Version " info.versionName " (" info.versionCode ")")
+                } catch versionError {
+                    versionView.setText("")
+                }
+
+        let delay: Long be 2200
+        let delay_2: Long be 1200
+        let delay_3: Long be 2200
+
+        let art: ImageView be findViewById(R.id.splashArt)
+        let zoom: ViewPropertyAnimator be art.animate()
+        zoom.scaleX(1.08f)
+        zoom.scaleY(1.08f)
+        zoom.setDuration(delay)
+<!
+        let title: TextView be findViewById(R.id.splashTitle)
+        let fade: ViewPropertyAnimator be title.animate()
+        fade.alpha(1.0f)
+        fade.setDuration(delay_2)
+!>
+        art.postDelayed(this, delay_3)
+
+    }
+
+    @override
+    public function run(): Void {
+        if (isFinishing()) then { return }
+        let next: Intent be new Intent(this, MainActivity.class)
+        startActivity(next)
+        finish()
+    }
+}

@@ -1,0 +1,121 @@
+package com.syedm.shiaclock
+
+use android.app.AlarmManager
+use android.app.PendingIntent
+use android.appwidget.AppWidgetManager
+use android.appwidget.AppWidgetProvider
+use android.content.ComponentName
+use android.content.Context
+use android.content.Intent
+use android.content.SharedPreferences
+use android.graphics.Bitmap
+use android.graphics.Bitmap.Config
+use android.graphics.Canvas
+use android.graphics.Paint
+use android.graphics.Color
+use android.os.Build
+use android.os.SystemClock
+use android.widget.RemoteViews
+use java.lang.Math
+use java.lang.System
+
+public class DialWidget extends AppWidgetProvider {
+
+    @override
+    public function onReceive(Context context, Intent intent): Void {
+        super.onReceive(context, intent)
+        refresh(context)
+    }
+
+    function refresh(Context context): Void {
+        let manager: AppWidgetManager be AppWidgetManager.getInstance(context)
+        let me: ComponentName be new ComponentName(context, DialWidget.class)
+        let ids: Array<Int> be manager.getAppWidgetIds(me)
+        if (length(ids) is equal to 0) then { return }
+
+        let views: RemoteViews be new RemoteViews("com.syedm.shiaclock", R.layout.widget_dial)
+        views.setImageViewBitmap(R.id.dialImage, dial())
+
+        let open: Intent be new Intent(context, MainActivity.class)
+        let tap: PendingIntent be PendingIntent.getActivity(context, 400, open, PendingIntent.FLAG_IMMUTABLE)
+        views.setOnClickPendingIntent(R.id.dialRoot, tap)
+
+        let prefs: SharedPreferences be context.getSharedPreferences("shia_clock_prefs", 0)
+        if (prefs.contains("lat")) then {
+            let lat: Double be prefs.getFloat("lat", 0.0f)
+            let lng: Double be prefs.getFloat("lng", 0.0f)
+            let engine: PrayerTimeEngine be new PrayerTimeEngine()
+            Array<String> names be ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
+            let nextAt: Double be 0.0
+            let nextName: String be ""
+            let now: Double be System.currentTimeMillis()
+
+            let day: Int be 0
+            while (day is less than 2) {
+                let Times: Array<Double> be engine.calculateDay(lat, lng, day)
+                let start: Double be (Double) engine.dayStartMillis(day)
+                let i: Int be 0
+                while (i is less than 6) {
+                    let hours: Double be Times[i]
+                    let moment: Double be start add (hours multiply 3600000.0)
+                    if (nextAt is equal to 0.0 and i not equal to 1 and hours is greater than or equal to 0.0 and moment is greater than now) then {
+                        nextAt be moment
+                        nextName be names[i]
+                    }
+                    i pels 1
+                }
+                day pels 1
+            }
+
+            if (nextAt is greater than 0.0) then {
+                let base: Double be SystemClock.elapsedRealtime() add (nextAt subtract now)
+                views.setChronometer(R.id.dialNext, (Long) base, nextName " in %s", true)
+                views.setChronometerCountDown(R.id.dialNext, true)
+                wake(context, nextAt add 2000.0)
+            }
+        }
+        manager.updateAppWidget(me, views)
+    }
+
+    function wake(Context context, Double moment): Void {
+        let alert: Intent be new Intent(context, DialWidget.class)
+        let pending: PendingIntent be PendingIntent.getBroadcast(context, 401, alert, PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE)
+        let alarms: AlarmManager be (AlarmManager) context.getSystemService(Context.ALARM_SERVICE)
+        let exact: Boolean be true
+        if (Build.VERSION.SDK_INT is greater than or equal to 31) then { exact be alarms.canScheduleExactAlarms() }
+        if (exact) then {
+            alarms.setExact(1, (Long) moment, pending)
+        } otherwise {
+            alarms.set(1, (Long) moment, pending)
+        }
+    }
+
+    function dial(): Bitmap {
+        let picture: Bitmap be Bitmap.createBitmap(500, 500, Config.ARGB_8888)
+        let canvas: Canvas be new Canvas(picture)
+        let paint: Paint be new Paint(1)
+
+        paint.setColor(Color.parseColor("#66E8BE63"))
+        canvas.drawCircle(250.0f, 250.0f, 248.0f, paint)
+        paint.setColor(Color.parseColor("#F20D1328"))
+        canvas.drawCircle(250.0f, 250.0f, 245.0f, paint)
+
+        let i: Int be 0
+        while (i is less than 60) {
+            let a: Double be i multiply 0.10471975511965977
+            let from: Double be 226.0
+            paint.setColor(Color.parseColor("#99C9D4EC"))
+            paint.setStrokeWidth(2.0f)
+            if ((i mod 5) is equal to 0) then {
+                from be 212.0
+                paint.setColor(Color.parseColor("#E8A33D"))
+                paint.setStrokeWidth(5.0f)
+            }
+            let sx: Double be Math.sin(a)
+            let sy: Double be Math.cos(a)
+            canvas.drawLine((Float) (250.0 add (sx multiply from)), (Float) (250.0 subtract (sy multiply from)), (Float) (250.0 add (sx multiply 238.0)), (Float) (250.0 subtract (sy multiply 238.0)), paint)
+            i pels 1
+        }
+        return picture
+    }
+}

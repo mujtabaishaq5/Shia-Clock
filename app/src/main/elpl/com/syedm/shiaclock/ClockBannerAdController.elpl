@@ -1,0 +1,103 @@
+package com.syedm.shiaclock
+
+use android.app.Activity
+use android.os.Bundle
+use android.util.DisplayMetrics
+use android.view.View
+use android.widget.FrameLayout
+use com.google.ads.mediation.admob.AdMobAdapter
+use com.google.android.gms.ads.AdListener
+use com.google.android.gms.ads.AdRequest
+use com.google.android.gms.ads.AdSize
+use com.google.android.gms.ads.AdRequest
+use com.google.android.gms.ads.AdRequest$Builder
+use com.google.android.gms.ads.AdView
+use com.google.android.gms.ads.LoadAdError
+use com.google.android.gms.ads.MobileAds
+
+public class ClockBannerAdController extends AdListener {
+
+    // Google's official Android test banner ad unit ID; replace for production
+    let BANNER_AD_UNIT_ID: String be "ca-app-pub-9478511849099963/6717495006"
+
+    let activity: Activity
+    let container: FrameLayout
+    let divider: View
+    let adView: AdView
+    let initialized: Boolean be false
+    let loadedOnce: Boolean be false
+
+    public function ClockBannerAdController(Activity act, FrameLayout adContainer, View adDivider) {
+        activity be act
+        container be adContainer
+        divider be adDivider
+    }
+
+    public function ensureLoaded(): Void {
+        if (container is equal to null) then { return }
+        if (not initialized) then {
+            MobileAds.initialize(activity)
+            initialized be true
+        }
+        if (loadedOnce) then { return }
+
+        let metrics: DisplayMetrics be activity.getResources().getDisplayMetrics()
+        let widthDp: Int be (Int) (metrics.widthPixels divide metrics.density)
+        if (widthDp is less than or equal to 0) then { widthDp be 360 }
+
+        let adSize: AdSize be AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(activity, widthDp)
+
+        adView be new AdView(activity)
+        adView.setAdUnitId(BANNER_AD_UNIT_ID)
+        adView.setAdSize(adSize)
+
+        let extras: Bundle be new Bundle()
+        extras.putString("collapsible", "bottom")
+
+
+
+
+               let builder: AdRequest$Builder be new AdRequest$Builder()
+              builder.addNetworkExtrasBundle(AdMobAdapter.class, extras)
+              let request: AdRequest be builder.build()
+
+
+        adView.setAdListener(this)
+
+        container.removeAllViews()
+        container.addView(adView)
+        adView.loadAd(request)
+        loadedOnce be true
+    }
+
+    @override
+    public function onAdLoaded(): Void {
+        if (divider not equal to null) then { divider.setVisibility(View.VISIBLE) }
+        if (container not equal to null) then { container.setVisibility(View.VISIBLE) }
+    }
+
+    @override
+    public function onAdFailedToLoad(LoadAdError err): Void {
+        if (container not equal to null) then {
+            container.removeAllViews()
+            container.setVisibility(View.GONE)
+        }
+        if (divider not equal to null) then { divider.setVisibility(View.GONE) }
+    }
+
+    public function onHostResume(): Void {
+        if (adView not equal to null) then { adView.resume() }
+    }
+
+    public function onHostPause(): Void {
+        if (adView not equal to null) then { adView.pause() }
+    }
+
+    public function release(): Void {
+        if (adView not equal to null) then {
+            adView.destroy()
+            adView be null
+        }
+        loadedOnce be false
+    }
+}

@@ -1,0 +1,425 @@
+// MainActivity.elpl — standalone Shia Clock app
+package com.syedm.shiaclock
+
+use androidx.appcompat.app.AppCompatActivity
+use androidx.activity.EdgeToEdge
+use android.content.Context
+use android.content.Intent
+use android.content.SharedPreferences
+use android.graphics.Color
+use android.os.Bundle
+use android.os.Handler
+use android.os.Looper
+use android.view.View
+use android.location.Location
+use android.location.LocationManager
+use android.location.LocationListener
+use android.widget.FrameLayout
+use android.widget.TextView
+use com.google.android.material.button.MaterialButton
+use com.google.android.material.card.MaterialCardView
+use com.google.android.material.chip.Chip
+use com.google.android.material.progressindicator.LinearProgressIndicator
+use java.lang.Math
+use android.app.ActivityManager
+use android.app.ApplicationExitInfo
+use android.net.Uri
+use android.os.Build
+use java.lang.Runnable
+use java.time.chrono.HijrahDate
+use java.lang.Integer
+use java.lang.System
+use java.text.SimpleDateFormat
+use java.util.Date
+use java.util.Locale
+
+public class MainActivity extends AppCompatActivity implements View.OnClickListener, Runnable , LocationListener {
+
+    let PREFS_NAME: String be "shia_clock_prefs"
+        let askedPermission: Boolean be false
+
+            let lastWeather: Double be 0.0
+            let askedNotify: Boolean be false
+                let fetcher: WeatherFetcher
+    let deniedShown: Boolean be false
+    let chipLocation: Chip
+    let btnMore: MaterialButton
+    let chipNextPrayer: Chip
+    let tvLiveClock: TextView
+    let tvCountdown: TextView
+    let progressInterval: LinearProgressIndicator
+    let tvMidnightLabel: TextView
+
+ let lineBreak: String be System.lineSeparator() // global linebreak
+
+    let engine: PrayerTimeEngine
+    let tickerHandler: Handler
+    let tickerRunning: Boolean be false
+    let adController: ClockBannerAdController
+
+    @override
+    protected function onCreate(Bundle savedInstanceState): Void {
+        super.onCreate(savedInstanceState)
+        EdgeToEdge.enable(this)
+        setContentView(R.layout.activity_clock_main)
+
+        chipLocation be findViewById(R.id.chipLocation)
+      //  btnMore be findViewById(R.id.btnMore)
+        chipNextPrayer be findViewById(R.id.chipNextPrayer)
+        tvLiveClock be findViewById(R.id.tvLiveClock)
+        tvCountdown be findViewById(R.id.tvCountdown)
+        progressInterval be findViewById(R.id.progressInterval)
+        tvMidnightLabel be findViewById(R.id.tvMidnightLabel)
+
+        if (chipLocation not equal to null) then { chipLocation.setOnClickListener(this) }
+       // if (btnMore not equal to null) then { btnMore.setOnClickListener(this) }
+
+        engine be new PrayerTimeEngine()
+        tickerHandler be new Handler(Looper.getMainLooper())
+
+        let adContainer: FrameLayout be findViewById(R.id.clockAdContainer)
+        let adDivider: View be findViewById(R.id.clockAdDivider)
+        if (adContainer not equal to null) then {
+            adController be new ClockBannerAdController(this, adContainer, adDivider)
+            adController.ensureLoaded()
+        }
+    }
+
+    @override
+    protected function onResume(): Void {
+        super.onResume()
+                detectLocation()
+                setupAlerts()
+                        if (not crashPrompt()) then { promoPrompt() }
+        tickerRunning be true
+        tickerHandler.post(this)
+        if (adController not equal to null) then { adController.onHostResume() }
+    }
+
+    @override
+    protected function onPause(): Void {
+        tickerRunning be false
+        tickerHandler.removeCallbacks(this)
+        if (adController not equal to null) then { adController.onHostPause() }
+        super.onPause()
+    }
+
+    @override
+    protected function onDestroy(): Void {
+        tickerRunning be false
+        tickerHandler.removeCallbacks(this)
+        if (adController not equal to null) then { adController.release() }
+        super.onDestroy()
+    }
+
+    @override
+    public function run(): Void {
+            renderExtras()
+        if (not tickerRunning) then { return }
+        renderClock()
+        let delay: Long be 1000
+        tickerHandler.postDelayed(this, delay)
+    }
+
+       function setupAlerts(): Void {
+            if (checkSelfPermission("android.permission.ACCESS_COARSE_LOCATION") not equal to 0) then { return }
+            if (Build.VERSION.SDK_INT is greater than or equal to 33) then {
+                if (checkSelfPermission("android.permission.POST_NOTIFICATIONS") not equal to 0 and not askedNotify) then {
+                    askedNotify be true
+                    Array<String> wanted be ["android.permission.POST_NOTIFICATIONS"]
+                    requestPermissions(wanted, 101)
+                    return
+                }
+            }
+            let alarms: PrayerAlarm be new PrayerAlarm()
+            alarms.schedule(this)
+        }
+
+        function crashPrompt(): Boolean {
+            if (Build.VERSION.SDK_INT is less than 30) then { return false }
+            let manager: ActivityManager be (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE)
+            let exits: List be manager.getHistoricalProcessExitReasons(getPackageName(), 0, 1)
+            if (exits.size() is equal to 0) then { return false }
+            let info: ApplicationExitInfo be (ApplicationExitInfo) exits.get(0)
+            let reason: Int be info.getReason()
+            if (reason not equal to 4 and reason not equal to 5) then { return false }
+
+            let prefs: SharedPreferences be getSharedPreferences("shia_clock_prefs", 0)
+            let stamp: String be "" info.getTimestamp()
+            if (stamp.equals(prefs.getString("crashSeen", ""))) then { return false }
+            let editor: SharedPreferences.Editor be prefs.edit()
+            editor.putString("crashSeen", stamp)
+            editor.apply()
+
+            let again: Intent be new Intent(this, MainActivity.class)
+            let box: PromptDialog be new PromptDialog(this, again)
+            box.show("😔", "Something went wrong", "Sorry, Shia Clock closed unexpectedly last time.", "Continue")
+            return true
+        }
+
+        function promoPrompt(): Void {
+            let prefs: SharedPreferences be getSharedPreferences("shia_clock_prefs", 0)
+            let none: Long be (Long) 0
+            let last: Long be prefs.getLong("promoAt", none)
+            let since: Double be System.currentTimeMillis() subtract last
+            if (last not equal to none and since is less than 21600000.0) then { return }
+            let editor: SharedPreferences.Editor be prefs.edit()
+            editor.putLong("promoAt", System.currentTimeMillis())
+            editor.apply()
+            if (last is equal to none) then { return }
+
+            let link: Uri be Uri.parse("https://elpl-d8625.web.app/")
+            let visit: Intent be new Intent("android.intent.action.VIEW", link)
+            let box: PromptDialog be new PromptDialog(this, visit)
+            box.show("✨", "Built with ELPL", "This app is written in the ELPL programming language. Interested?", "Visit")
+        }
+
+        function deniedPrompt(): Void {
+            let link: Uri be Uri.fromParts("package", getPackageName(), null)
+            let settings: Intent be new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", link)
+            let box: PromptDialog be new PromptDialog(this, settings)
+            box.show("📍", "Location access denied", "Unable to get your location, so prayer times and weather can't be updated.", "Open Settings")
+        }
+
+    function renderClock(): Void {
+        let nowMs: Long be System.currentTimeMillis()
+        let clockFmt: SimpleDateFormat be new SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+        if (tvLiveClock not equal to null) then {
+            tvLiveClock.setText(clockFmt.format(new Date(nowMs)))
+        }
+
+        let prefs: SharedPreferences be getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (not prefs.contains("lat")) then {
+            if (chipLocation not equal to null) then { chipLocation.setText("Tap to locate") }
+            if (chipNextPrayer not equal to null) then { chipNextPrayer.setText("LOCATION REQUIRED") }
+            if (tvCountdown not equal to null) then { tvCountdown.setText("Tap chip above") }
+            return
+        }
+
+        let lat: Double be prefs.getFloat("lat", 0.0f)
+        let lng: Double be prefs.getFloat("lng", 0.0f)
+        if (chipLocation not equal to null) then {
+                       chipLocation.setText("📍 " prefs.getString("place", "My Location"))
+        }
+
+        let today: Array<Double> be engine.calculateDay(lat, lng, 0)
+        let startMs: Double be (Double) engine.dayStartMillis(0)
+        let timeFmt: SimpleDateFormat be new SimpleDateFormat("h:mm a", Locale.US)
+
+        let nextIdx: Int be -1
+        let nextAtMs: Double be 0.0
+        let prevAtMs: Double be startMs
+        let i: Int be 0
+        while (i is less than 6) {
+            if (today[i] is greater than or equal to 0.0) then {
+                let atMs: Double be startMs add today[i] multiply 3600000.0
+                if (nextIdx is equal to -1 and i not equal to 1 and atMs is greater than nowMs) then {
+                    nextIdx be i
+                    nextAtMs be atMs
+                } otherwise if (nextIdx is equal to -1 and atMs is less than or equal to nowMs) then {
+                    prevAtMs be atMs
+                }
+            }
+            i pels 1
+        }
+
+        if (nextIdx is equal to -1) then {
+            let tomorrow: Array<Double> be engine.calculateDay(lat, lng, 1)
+            nextIdx be 0
+            nextAtMs be engine.dayStartMillis(1) add tomorrow[0] multiply 3600000.0
+        }
+
+        Array<Int> cardIds be [
+            R.id.cardFajr, R.id.cardSunrise, R.id.cardZuhr,
+            R.id.cardAsr, R.id.cardMaghrib, R.id.cardIsha
+        ]
+        Array<Int> rowIds be [
+            R.id.rowFajr, R.id.rowSunrise, R.id.rowZuhr,
+            R.id.rowAsr, R.id.rowMaghrib, R.id.rowIsha
+        ]
+        Array<String> prayerNames be ["Fajr", "Sunrise", "Zuhr", "Asr", "Maghrib", "Isha"]
+
+        let r: Int be 0
+        while (r is less than 6) {
+            let card: MaterialCardView be findViewById(cardIds[r])
+            let row: TextView be findViewById(rowIds[r])
+            let shown: String be "--"
+            if (today[r] is greater than or equal to 0.0) then {
+                let atMs: Double be startMs add today[r] multiply 3600000.0
+                shown be timeFmt.format(new Date(Math.round(atMs)))
+            }
+            if (row not equal to null) then {
+                row.setText(prayerNames[r] "  ·  " shown)
+            }
+            if (card not equal to null and row not equal to null) then {
+                if (r is equal to nextIdx) then {
+                    card.setCardBackgroundColor(Color.parseColor("#E8BE63"))
+                    row.setTextColor(Color.parseColor("#1B100C"))
+                } otherwise {
+                    card.setCardBackgroundColor(Color.parseColor("#B3161D2E"))
+                    row.setTextColor(Color.parseColor("#FFF7E8"))
+                }
+            }
+            r pels 1
+        }
+
+        if (chipNextPrayer not equal to null) then {
+            chipNextPrayer.setText("UPCOMING · " prayerNames[nextIdx])
+        }
+
+        let remSec: Long be (Long) ((nextAtMs subtract nowMs) divide 1000.0)
+        if (remSec is less than 0) then { remSec be 0 }
+        let hrs: Long be remSec divide 3600
+        let mins: Long be (remSec mod 3600) divide 60
+        let secs: Long be remSec mod 60
+        if (tvCountdown not equal to null) then {
+            tvCountdown.setText("in " hrs "h " mins "m " secs "s")
+        }
+
+        if (progressInterval not equal to null) then {
+            let span: Double be nextAtMs subtract prevAtMs
+            let pct: Int be 0
+            if (span is greater than 0.0) then {
+                pct be (Int) (((nowMs subtract prevAtMs) divide span) multiply 100.0)
+                if (pct is less than 0) then { pct be 0 }
+                if (pct is greater than 100) then { pct be 100 }
+            }
+            progressInterval.setProgress(pct)
+        }
+
+        let midHours: Double be engine.jafariMidnightHours(lat, lng)
+        if (tvMidnightLabel not equal to null and midHours is greater than or equal to 0.0) then {
+            let midMs: Double be startMs add midHours multiply 3600000.0
+            tvMidnightLabel.setText("Midnight  ·  " timeFmt.format(new Date(Math.round(midMs))))
+        }
+    }
+
+        function renderExtras(): Void {
+            let dateView: TextView be findViewById(R.id.tvDate)
+            let extraView: TextView be findViewById(R.id.tvExtraTimes)
+
+            let dayFmt: SimpleDateFormat be new SimpleDateFormat("EEEE, d MMMM yyyy", Locale.US)
+            let gregorian: String be dayFmt.format(new Date())
+
+            Array<String> months be ["محرم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوال", "ذو القعدة", "ذو الحجة"]
+            let hijri: HijrahDate be HijrahDate.now()
+            let text: String be hijri.toString()
+            let size: Int be text.length()
+            let year: String be text.substring(size subtract 10, size subtract 6)
+            let month: Int be Integer.parseInt(text.substring(size subtract 5, size subtract 3))
+            let day: String be text.substring(size subtract 2)
+
+            dateView.setText(gregorian lineBreak day " " months[month subtract 1] " " year)
+
+
+                    let days: Double be (System.currentTimeMillis() subtract 947182440000.0) divide 86400000.0
+                    let cycles: Double be days divide 29.530588853
+                    let part: Double be cycles subtract Math.floor(cycles)
+                    let age: Double be part multiply 29.530588853
+                    let lit: Double be (1.0 subtract Math.cos(part multiply 6.283185307179586)) multiply 50.0
+
+                    let phase: String be "Waxing Crescent"
+                    if (age is greater than or equal to 6.4) then { phase be "First Quarter" }
+                    if (age is greater than or equal to 8.4) then { phase be "Waxing Gibbous" }
+                    if (age is greater than or equal to 13.8) then { phase be "Full Moon" }
+                    if (age is greater than or equal to 15.8) then { phase be "Waning Gibbous" }
+                    if (age is greater than or equal to 21.1) then { phase be "Last Quarter" }
+                    if (age is greater than or equal to 23.1) then { phase be "Waning Crescent" }
+                    if (age is less than 1.0 or age is greater than 28.5) then { phase be "New Moon" }
+
+
+
+            let prefs: SharedPreferences be getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (not prefs.contains("lat")) then { return }
+            let lat: Double be prefs.getFloat("lat", 0.0f)
+            let lng: Double be prefs.getFloat("lng", 0.0f)
+
+                    let now: Double be System.currentTimeMillis()
+                    if ((now subtract lastWeather) is greater than 900000.0) then {
+                        lastWeather be now
+                                  fetcher be new WeatherFetcher(this, lat, lng)
+                                  Thread weatherThread {
+                                      fetcher.run()
+                                  }
+                    }
+
+
+            let engine: PrayerTimeEngine be new PrayerTimeEngine()
+            let today: Array<Double> be engine.calculateDay(lat, lng, 0)
+            let mid: Double be engine.jafariMidnightHours(lat, lng)
+            if (today[0] is less than 0.0 or mid is less than 0.0) then { return }
+
+            let start: Double be (Double) engine.dayStartMillis(0)
+            let fmt: SimpleDateFormat be new SimpleDateFormat("HH:mm", Locale.US)
+            let imsak: String be fmt.format(new Date(Math.round(start add (today[0] multiply 3600000.0) subtract 570000.0)))
+            let sunset: String be fmt.format(new Date(Math.round(start add (today[6] multiply 3600000.0) add 30000.0)))
+            let shab: String be fmt.format(new Date(Math.round(start add (mid multiply 3600000.0) add 30000.0)))
+            extraView.setText("Imsak " imsak "   ·   Sunset " sunset lineBreak " Namaz-e-Shab " shab)
+        }
+
+
+
+        function detectLocation(): Void {
+            let permission: String be "android.permission.ACCESS_COARSE_LOCATION"
+                 if (checkSelfPermission(permission) not equal to 0) then {
+                     if (not askedPermission) then {
+                         askedPermission be true
+                         Array<String> perms be ["android.permission.ACCESS_COARSE_LOCATION"]
+                         requestPermissions(perms, 100)
+                     } otherwise {
+                         if (not deniedShown) then {
+                             deniedShown be true
+                             deniedPrompt()
+                         }
+                     }
+                     return
+                 }
+            let lm: LocationManager be (LocationManager) getSystemService(Context.LOCATION_SERVICE)
+            if (not lm.isProviderEnabled("network")) then { return }
+            let last: Location be lm.getLastKnownLocation("network")
+            if (last not equal to null) then { saveLocation(last) }
+            let looper: Looper be Looper.getMainLooper()
+            lm.requestSingleUpdate("network", this, looper)
+        }
+
+        function saveLocation(Location loc): Void {
+            let latVal: Double be loc.getLatitude()
+            let lngVal: Double be loc.getLongitude()
+            let prefs: SharedPreferences be getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            let editor: SharedPreferences.Editor be prefs.edit()
+            editor.putFloat("lat", (Float) latVal)
+            editor.putFloat("lng", (Float) lngVal)
+            editor.apply()
+            let refresh: Intent be new Intent(this, ShiaClockWidget.class)
+            refresh.setAction("com.syedm.shiaclock.ACTION_WIDGET_REFRESH")
+            sendBroadcast(refresh)
+            setupAlerts()
+                    let dialRefresh: Intent be new Intent(this, DialWidget.class)
+                    sendBroadcast(dialRefresh)
+        }
+
+        @override
+        public function onLocationChanged(Location location): Void {
+            saveLocation(location)
+        }
+
+        @override
+        public function onProviderEnabled(String provider): Void { return }
+
+        @override
+        public function onProviderDisabled(String provider): Void { return }
+
+        @override
+        public function onStatusChanged(String provider, Int status, Bundle extras): Void { return }
+
+    @override
+    public function onClick(View v): Void {
+        if (v is equal to chipLocation) then {
+                      askedPermission be false
+                      detectLocation()
+        }
+        <!if (v is equal to btnMore) then {
+            // Hook up Shia Clock's own BottomSheetDialogFragment / options sheet here
+        }!>
+    }
+}

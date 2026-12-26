@@ -1,0 +1,95 @@
+package com.syedm.shiaclock
+
+use android.content.Context
+use android.util.AttributeSet
+use android.view.View
+use android.graphics.Canvas
+use android.graphics.Paint
+use android.graphics.Color
+use java.lang.Math
+use java.util.Calendar
+
+public class ClockDialView extends View {
+
+    let paint: Paint
+
+    public function ClockDialView(Context context, AttributeSet attrs) {
+        super(context, attrs)
+        paint be new Paint(1)
+    }
+
+    @override
+    protected function onDraw(Canvas canvas): Void {
+        super.onDraw(canvas)
+        let w: Int be getWidth()
+        let h: Int be getHeight()
+        let cx: Double be w divide 2.0
+        let cy: Double be h divide 2.0
+        let r: Double be Math.min(cx, cy) multiply 0.96
+
+               circle(canvas, cx, cy, r, "#40FFFFFF")
+               circle(canvas, cx, cy, r multiply 0.99, "#CC10162E")
+
+        let i: Int be 0
+        while (i is less than 60) {
+            let deg: Double be i multiply 6.0
+            if ((i mod 5) is equal to 0) then {
+                line(canvas, cx, cy, deg, r multiply 0.86, r multiply 0.96, r multiply 0.022, "#E8A33D")
+            } otherwise {
+                line(canvas, cx, cy, deg, r multiply 0.90, r multiply 0.95, r multiply 0.009, "#C9CEDD")
+            }
+            i pels 1
+        }
+
+        let n: Int be 0
+        while (n is less than 12) {
+            let outer: Int be n add 12
+            let inner: Int be n
+            if (n is equal to 0) then {
+                outer be 0
+                inner be 12
+            }
+            let angle: Double be n multiply 30.0
+            label(canvas, "" outer, cx, cy, angle, r multiply 0.76, r multiply 0.09, "#E8A33D")
+            label(canvas, "" inner, cx, cy, angle, r multiply 0.60, r multiply 0.065, "#A9AFC3")
+            n pels 1
+        }
+
+        let cal: Calendar be Calendar.getInstance()
+        let hour: Int be cal.get(Calendar.HOUR)
+        let minute: Int be cal.get(Calendar.MINUTE)
+        let second: Int be cal.get(Calendar.SECOND)
+
+        line(canvas, cx, cy, (hour multiply 30.0) add (minute multiply 0.5), 0.0, r multiply 0.48, r multiply 0.04, "#7378D8")
+        line(canvas, cx, cy, minute multiply 6.0, 0.0, r multiply 0.70, r multiply 0.025, "#D9A45B")
+        line(canvas, cx, cy, second multiply 6.0, 0.0, r multiply 0.82, r multiply 0.008, "#D9534F")
+        circle(canvas, cx, cy, r multiply 0.045, "#C9CBFF")
+        let delay: Long be 1000
+
+        postInvalidateDelayed(delay)
+    }
+
+    function circle(Canvas canvas, Double x, Double y, Double radius, String color): Void {
+        paint.setColor(Color.parseColor(color))
+        canvas.drawCircle((Float) x, (Float) y, (Float) radius, paint)
+    }
+
+    function line(Canvas canvas, Double cx, Double cy, Double deg, Double from, Double To, Double width, String color): Void {
+        let a: Double be Math.toRadians(deg)
+        let sx: Double be Math.sin(a)
+        let sy: Double be Math.cos(a)
+        paint.setColor(Color.parseColor(color))
+        paint.setStrokeWidth((Float) width)
+        canvas.drawLine((Float) (cx add (sx multiply from)), (Float) (cy subtract (sy multiply from)), (Float) (cx add (sx multiply To)), (Float) (cy subtract (sy multiply To)), paint)
+    }
+
+    function label(Canvas canvas, String text, Double cx, Double cy, Double deg, Double dist, Double size, String color): Void {
+        let a: Double be Math.toRadians(deg)
+        paint.setColor(Color.parseColor(color))
+        paint.setTextSize((Float) size)
+        let half: Double be paint.measureText(text) divide 2.0
+        let x: Double be cx add (Math.sin(a) multiply dist) subtract half
+        let y: Double be cy subtract (Math.cos(a) multiply dist) add (size multiply 0.35)
+        canvas.drawText(text, (Float) x, (Float) y, paint)
+    }
+}

@@ -1,0 +1,154 @@
+package com.syedm.shiaclock
+
+use android.app.PendingIntent
+use android.appwidget.AppWidgetManager
+use android.appwidget.AppWidgetProvider
+use android.content.ComponentName
+use android.content.Context
+use android.content.Intent
+use android.content.SharedPreferences
+use android.graphics.Color
+use android.widget.RemoteViews
+use java.lang.Math
+use java.lang.System
+use java.text.SimpleDateFormat
+use java.util.Date
+use java.util.Locale
+
+public class ShiaClockWidget extends AppWidgetProvider {
+
+    let PREFS_NAME: String be "shia_clock_prefs"
+    let ACTION_REFRESH: String be "com.syedm.shiaclock.ACTION_WIDGET_REFRESH"
+
+    public static function requestRefresh(Context context): Void {
+        if (context is equal to null) then { return }
+        let mgr: AppWidgetManager be AppWidgetManager.getInstance(context)
+        if (mgr is equal to null) then { return }
+        let comp: ComponentName be new ComponentName(context, ShiaClockWidget.class)
+        let ids: Array<Int> be mgr.getAppWidgetIds(comp)
+        if (ids is equal to null or length(ids) is equal to 0) then { return }
+        updateWidgets(context, mgr, ids)
+    }
+
+    @override
+    public function onUpdate(Context context, AppWidgetManager appWidgetManager, Array<Int> appWidgetIds): Void {
+        updateWidgets(context, appWidgetManager, appWidgetIds)
+    }
+
+    @override
+    public function onReceive(Context context, Intent intent): Void {
+        super.onReceive(context, intent)
+        if (intent is equal to null) then { return }
+               let action: String be intent.getAction()
+               if (action is equal to null) then { return }
+               if (action.equals(ACTION_REFRESH)) then {
+                   requestRefresh(context)
+               }
+               if (action.equals(AppWidgetManager.ACTION_APPWIDGET_UPDATE)) then {
+                   requestRefresh(context)
+               }
+    }
+
+    public static function updateWidgets(Context context, AppWidgetManager appWidgetManager, Array<Int> appWidgetIds): Void {
+        if (context is equal to null or appWidgetManager is equal to null or appWidgetIds is equal to null) then { return }
+
+        let prefs: SharedPreferences be context.getSharedPreferences("shia_clock_prefs", Context.MODE_PRIVATE)
+        let hasLocation: Boolean be prefs.contains("lat") and prefs.contains("lng")
+
+        let lat: Float
+        let lng: Float
+        if (hasLocation) then {
+            lat be prefs.getFloat("lat", 0.0f)
+            lng be prefs.getFloat("lng", 0.0f)
+        }
+
+        let engine: PrayerTimeEngine be new PrayerTimeEngine()
+        let nowMs: Long be System.currentTimeMillis()
+        let timeFmt: SimpleDateFormat be new SimpleDateFormat("h:mm a", Locale.US)
+
+        let today: Array<Double> be null
+        let startMs: Double be 0.0
+        if (hasLocation) then {
+           today be engine.calculateDay((Double) lat, (Double) lng, 0)
+            startMs be (Double) engine.dayStartMillis(0)
+        }
+
+        let i: Int be 0
+        while (i is less than length(appWidgetIds)) {
+            let widgetId: Int be appWidgetIds[i]
+            let views: RemoteViews be new RemoteViews(context.getPackageName(), R.layout.widget_shia_clock)
+
+            let openIntent: Intent be new Intent(context, MainActivity.class)
+            let openPending: PendingIntent be PendingIntent.getActivity(
+                context,
+                widgetId,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.widgetRoot, openPending)
+
+            let refreshIntent: Intent be new Intent(context, ShiaClockWidget.class)
+            refreshIntent.setAction("com.syedm.shiaclock.ACTION_WIDGET_REFRESH")
+            let refreshPending: PendingIntent be PendingIntent.getBroadcast(
+                context,
+                widgetId add 10000,
+                refreshIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE
+            )
+            views.setOnClickPendingIntent(R.id.btnWidgetRefresh, refreshPending)
+
+            if (not hasLocation) then {
+                views.setTextViewText(R.id.tvWidgetLocation, "Set Location")
+                views.setTextViewText(R.id.tvWidgetNextPrayer, "LOCATION REQUIRED")
+                views.setTextViewText(R.id.tvWidgetNextTime, "--:--")
+                views.setTextViewText(R.id.tvWidgetPrayers, "Fajr --  ·  Zuhr --  ·  Maghrib --")
+                views.setTextColor(R.id.tvWidgetNextTime, Color.parseColor("#E8BE63"))
+            } otherwise {
+                views.setTextViewText(R.id.tvWidgetLocation, lat ", " lng)
+
+                let nextIdx: Int be -1
+                let nextAtMs: Double be 0.0
+                let p: Int be 0
+                while (p is less than 6) {
+                    if (today[p] is greater than or equal to 0.0) then {
+                        let atMs: Double be startMs add today[p] multiply 3600000.0
+                        if (nextIdx is equal to -1 and p not equal to 1 and atMs is greater than nowMs) then {
+                            nextIdx be p
+                            nextAtMs be atMs
+                        }
+                    }
+                    p pels 1
+                }
+
+                if (nextIdx is equal to -1) then {
+                  let tomorrow: Array<Double> be engine.calculateDay((Double) lat, (Double) lng, 1)
+                    nextIdx be 0
+                    nextAtMs be engine.dayStartMillis(1) add tomorrow[0] multiply 3600000.0
+                }
+
+                let names: Array<String> be ["Fajr", "Sunrise", "Zuhr", "Asr", "Maghrib", "Isha"]
+                let nextStr: String be timeFmt.format(new Date(Math.round(nextAtMs)))
+                views.setTextViewText(R.id.tvWidgetNextPrayer, "UPCOMING · " names[nextIdx])
+                views.setTextViewText(R.id.tvWidgetNextTime, nextStr)
+                views.setTextColor(R.id.tvWidgetNextTime, Color.parseColor("#E8BE63"))
+
+                let fajrStr: String be "--"
+                let zuhrStr: String be "--"
+                let maghribStr: String be "--"
+                if (today[0] is greater than or equal to 0.0) then {
+                    fajrStr be timeFmt.format(new Date(Math.round(startMs add today[0] multiply 3600000.0)))
+                }
+                if (today[2] is greater than or equal to 0.0) then {
+                    zuhrStr be timeFmt.format(new Date(Math.round(startMs add today[2] multiply 3600000.0)))
+                }
+                if (today[4] is greater than or equal to 0.0) then {
+                    maghribStr be timeFmt.format(new Date(Math.round(startMs add today[4] multiply 3600000.0)))
+                }
+                views.setTextViewText(R.id.tvWidgetPrayers, "Fajr " fajrStr "  ·  Zuhr " zuhrStr "  ·  Maghrib " maghribStr)
+            }
+
+            appWidgetManager.updateAppWidget(widgetId, views)
+            i pels 1
+        }
+    }
+}

@@ -1,0 +1,83 @@
+package com.syedm.shiaclock
+
+use android.content.Context
+use android.content.SharedPreferences
+use java.net.URL
+use java.net.HttpURLConnection
+use java.io.BufferedReader
+use java.io.InputStreamReader
+use java.io.InputStream
+use java.lang.StringBuilder
+use java.lang.Math
+use android.location.Geocoder
+use android.location.Address
+use java.util.Locale
+use org.json.JSONObject
+
+public class WeatherFetcher implements Runnable {
+
+    let app: Context
+    let lat: Double
+    let lng: Double
+
+    public function WeatherFetcher(Context context, Double latitude, Double longitude) {
+        app be context
+        lat be latitude
+        lng be longitude
+    }
+
+    @override
+    public function run(): Void {
+        let prefs: SharedPreferences be app.getSharedPreferences("shia_clock_prefs", 0)
+        let editor: SharedPreferences.Editor be prefs.edit()
+
+        try {
+            let geo: Geocoder be new Geocoder(app, Locale.US)
+            let found: List be geo.getFromLocation(lat, lng, 1)
+            let place: Address be (Address) found.get(0)
+            editor.putString("city", place.getLocality())
+            editor.putString("country", place.getCountryName())
+            editor.putString("place", place.getLocality() ", " place.getCountryName())
+            editor.apply()
+        } catch placeError {
+            // keep the last saved name
+        }
+
+        try {
+            let weather: String be download("https://api.open-meteo.com/v1/forecast?latitude=" lat "&longitude=" lng "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code,is_day&hourly=temperature_2m,weather_code&forecast_hours=6&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=3&timezone=auto")
+            let root: JSONObject be new JSONObject(weather)
+            let current: JSONObject be root.getJSONObject("current")
+            editor.putInt("wcode", current.getInt("weather_code"))
+            editor.putString("wjson", weather)
+            editor.apply()
+        } catch weatherError {
+            // keep the last saved weather
+        }
+
+        try {
+            let air: String be download("https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" lat "&longitude=" lng "&current=us_aqi")
+            editor.putString("ajson", air)
+            editor.apply()
+        } catch airError {
+            // keep the last saved AQI
+        }
+    }
+
+    function download(String link): String {
+        let url: URL be new URL(link)
+        let conn: HttpURLConnection be (HttpURLConnection) url.openConnection()
+        conn.setConnectTimeout(10000)
+        conn.setReadTimeout(10000)
+        let stream: InputStream be conn.getInputStream()
+        let input: InputStreamReader be new InputStreamReader(stream)
+        let reader: BufferedReader be new BufferedReader(input)
+        let body: StringBuilder be new StringBuilder()
+        let line: String be reader.readLine()
+        while (line not equal to null) {
+            body.append(line)
+            line be reader.readLine()
+        }
+        reader.close()
+        return body.toString()
+    }
+}

@@ -1,0 +1,53 @@
+package com.syedm.shiaclock
+
+use android.content.Intent
+use android.os.Bundle
+use android.view.LayoutInflater
+use android.view.View
+use android.content.Context
+use android.view.ViewGroup
+use android.widget.Button
+use android.widget.LinearLayout
+use com.google.android.material.bottomsheet.BottomSheetDialogFragment
+
+public class ClockOptionsSheet extends BottomSheetDialogFragment implements View.OnClickListener {
+
+    let btnLocation: Button
+    let btnSyncWidget: Button
+
+    @override
+    public function onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState): View {
+        let root: LinearLayout be new LinearLayout(requireContext())
+        root.setOrientation(LinearLayout.VERTICAL)
+        root.setPadding(48, 48, 48, 64)
+
+        btnLocation be new Button(requireContext())
+        btnLocation.setText("Change Location")
+        root.addView(btnLocation)
+
+        btnSyncWidget be new Button(requireContext())
+        btnSyncWidget.setText("Refresh Home Widget")
+        root.addView(btnSyncWidget)
+
+        btnLocation.setOnClickListener(this)
+        btnSyncWidget.setOnClickListener(this)
+
+        return root
+    }
+
+    @override
+    public function onClick(View v): Void {
+        if (v is equal to btnLocation) then {
+            startActivity(new Intent(requireContext(), LocationPickerActivity.class))
+            dismiss()
+            return
+        }
+        if (v is equal to btnSyncWidget) then {
+                    let refresh: Intent be new Intent(requireContext(), ShiaClockWidget.class)
+                    refresh.setAction("com.syedm.shiaclock.ACTION_WIDGET_REFRESH")
+                               let ctx: Context be requireContext()
+                               ctx.sendBroadcast(refresh)
+            dismiss()
+        }
+    }
+}

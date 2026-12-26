@@ -1,0 +1,411 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/rootContainer"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#090D1A">
+
+    <com.syedm.shiaclock.SkyView
+        android:id="@+id/skyView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- Subtle top/bottom vignette scrim so text stays legible over bright sky/horizon states -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="180dp"
+        android:layout_gravity="top"
+        android:clickable="false"
+        android:focusable="false"
+        android:background="#40060913" />
+
+    <LinearLayout
+        android:id="@+id/contentColumn"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollMain"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:overScrollMode="ifContentScrolls"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="28dp"
+                android:paddingBottom="36dp">
+
+                <!-- Header -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <!--TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="serif"
+                            android:letterSpacing="0.02"
+                            android:shadowColor="#B3000000"
+                            android:shadowDx="0"
+                            android:shadowDy="2"
+                            android:shadowRadius="14"
+                            android:text="Shia Clock"
+                            android:textColor="#FFF4D6"
+                            android:textSize="30sp"
+                            android:textStyle="italic" /-->
+
+                        <View
+                            android:layout_width="44dp"
+                            android:layout_height="1.5dp"
+                            android:layout_marginTop="4dp"
+                            android:background="#99E8BE63" />
+                    </LinearLayout>
+
+                    <!--com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnMore"
+                        style="@style/Widget.Material3.Button.IconButton"
+                        android:layout_width="48dp"
+                        android:layout_height="48dp"
+                        android:contentDescription="More options"
+                        android:insetLeft="0dp"
+                        android:insetTop="0dp"
+                        android:insetRight="0dp"
+                        android:insetBottom="0dp"
+                        android:text="⋮"
+                        android:textColor="#FFF4D6"
+                        android:textSize="22sp"
+                        app:backgroundTint="#3310162E"
+                        app:cornerRadius="24dp"
+                        app:rippleColor="#40E8BE63"
+                        app:strokeColor="#4DE8BE63"
+                        app:strokeWidth="1dp" /-->
+                </LinearLayout>
+
+                <!-- Location Chip -->
+                <com.google.android.material.chip.Chip
+                    android:id="@+id/chipLocation"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Tap to locate"
+                    android:textColor="#F7E3B2"
+                    android:textSize="13sp"
+                    app:chipBackgroundColor="#9910162E"
+                    app:chipCornerRadius="20dp"
+                    app:chipMinHeight="36dp"
+                    app:chipStrokeColor="#80E8BE63"
+                    app:chipStrokeWidth="1dp"
+                    app:rippleColor="#33E8BE63" />
+
+                <!-- Celestial Dial -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    app:cardBackgroundColor="#4D0D1326"
+                    app:cardCornerRadius="28dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="#40E8BE63"
+                    app:strokeWidth="1dp">
+
+                    <com.syedm.shiaclock.ClockDialView
+                        android:id="@+id/clockDialView"
+                        android:layout_width="match_parent"
+                        android:layout_height="350dp"
+                        android:padding="8dp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Hero Live Clock Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    app:cardBackgroundColor="#CC10162E"
+                    app:cardCornerRadius="26dp"
+                    app:cardElevation="6dp"
+                    app:strokeColor="#66E8BE63"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/hero_bg"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="28dp"
+                        android:paddingVertical="26dp">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipNextPrayer"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:clickable="false"
+                            android:letterSpacing="0.16"
+                            android:text="UPCOMING"
+                            android:textColor="#F5DC9E"
+                            android:textSize="11sp"
+                            app:chipBackgroundColor="#2EE8BE63"
+                            app:chipCornerRadius="20dp"
+                            app:chipMinHeight="30dp"
+                            app:chipStrokeColor="#55E8BE63"
+                            app:chipStrokeWidth="1dp" />
+
+                        <TextView
+                            android:id="@+id/tvLiveClock"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:fontFamily="sans-serif-thin"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="0.04"
+                            android:shadowColor="#80E8BE63"
+                            android:shadowRadius="18"
+                            android:text="00:00:00"
+                            android:textColor="#FFFFFF"
+                            android:textSize="62sp" />
+
+                        <TextView
+                            android:id="@+id/tvCountdown"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="0.10"
+                            android:text="in --"
+                            android:textColor="#D4DEF2"
+                            android:textSize="15sp" />
+
+                        <com.google.android.material.progressindicator.LinearProgressIndicator
+                            android:id="@+id/progressInterval"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="22dp"
+                            android:max="100"
+                            app:indicatorColor="#E8BE63"
+                            app:trackColor="#26FFF4D6"
+                            app:trackCornerRadius="3dp"
+                            app:trackThickness="5dp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Prayer Times -->
+                <TextView
+                    style="@style/SectionTitle"
+                    android:layout_marginTop="24dp"
+                    android:letterSpacing="0.18"
+                    android:text="PRAYER TIMES"
+                    android:textColor="#E8BE63" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardFajr"
+                    style="@style/PrayerCard"
+                    android:layout_marginTop="8dp"
+                    app:cardCornerRadius="18dp"
+                    app:strokeColor="#38E8BE63"
+                    app:strokeWidth="1dp">
+                    <TextView android:id="@+id/rowFajr" style="@style/PrayerRow" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardSunrise"
+                    style="@style/PrayerCard"
+                    android:layout_marginTop="8dp"
+                    app:cardCornerRadius="18dp"
+                    app:strokeColor="#38E8BE63"
+                    app:strokeWidth="1dp">
+                    <TextView android:id="@+id/rowSunrise" style="@style/PrayerRow" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardZuhr"
+                    style="@style/PrayerCard"
+                    android:layout_marginTop="8dp"
+                    app:cardCornerRadius="18dp"
+                    app:strokeColor="#38E8BE63"
+                    app:strokeWidth="1dp">
+                    <TextView android:id="@+id/rowZuhr" style="@style/PrayerRow" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardAsr"
+                    style="@style/PrayerCard"
+                    android:layout_marginTop="8dp"
+                    app:cardCornerRadius="18dp"
+                    app:strokeColor="#38E8BE63"
+                    app:strokeWidth="1dp">
+                    <TextView android:id="@+id/rowAsr" style="@style/PrayerRow" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardMaghrib"
+                    style="@style/PrayerCard"
+                    android:layout_marginTop="8dp"
+                    app:cardCornerRadius="18dp"
+                    app:strokeColor="#38E8BE63"
+                    app:strokeWidth="1dp">
+                    <TextView android:id="@+id/rowMaghrib" style="@style/PrayerRow" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardIsha"
+                    style="@style/PrayerCard"
+                    android:layout_marginTop="8dp"
+                    app:cardCornerRadius="18dp"
+                    app:strokeColor="#38E8BE63"
+                    app:strokeWidth="1dp">
+                    <TextView android:id="@+id/rowIsha" style="@style/PrayerRow" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Extra Times & Midnight -->
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    app:cardBackgroundColor="#B310162E"
+                    app:cardCornerRadius="20dp"
+                    app:strokeColor="#40E8BE63"
+                    app:strokeWidth="1dp">
+
+                    <TextView
+                        android:id="@+id/tvExtraTimes"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/hero_bg"
+                        android:gravity="center"
+                        android:lineSpacingExtra="8dp"
+                        android:padding="18dp"
+                        android:textColor="#FFF4D6"
+                        android:textSize="15sp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    app:cardBackgroundColor="#9910162E"
+                    app:cardCornerRadius="16dp"
+                    app:strokeColor="#33E8BE63"
+                    app:strokeWidth="1dp">
+
+                    <TextView
+                        android:id="@+id/tvMidnightLabel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/hero_bg"
+                        android:gravity="center"
+                        android:letterSpacing="0.06"
+                        android:padding="14dp"
+                        android:textColor="#D4DEF2"
+                        android:textSize="14sp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Today -->
+                <TextView
+                    style="@style/SectionTitle"
+                    android:layout_marginTop="24dp"
+                    android:letterSpacing="0.18"
+                    android:text="TODAY"
+                    android:textColor="#E8BE63" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="#B310162E"
+                    app:cardCornerRadius="22dp"
+                    app:strokeColor="#4DE8BE63"
+                    app:strokeWidth="1dp">
+
+                    <TextView
+                        android:id="@+id/tvDate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/hero_bg"
+                        android:fontFamily="serif"
+                        android:gravity="center"
+                        android:lineSpacingExtra="10dp"
+                        android:padding="22dp"
+                        android:textColor="#F5DC9E"
+                        android:textSize="19sp" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Moon -->
+                <TextView
+                    style="@style/SectionTitle"
+                    android:layout_marginTop="24dp"
+                    android:letterSpacing="0.18"
+                    android:text="THE MOON"
+                    android:textColor="#E8BE63" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="#B310162E"
+                    app:cardCornerRadius="24dp"
+                    app:strokeColor="#4DE8BE63"
+                    app:strokeWidth="1dp">
+
+                    <com.syedm.shiaclock.MoonView
+                        android:id="@+id/moonView"
+                        android:layout_width="match_parent"
+                        android:layout_height="360dp"
+                        android:background="@drawable/hero_bg" />
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Weather -->
+                <TextView
+                    style="@style/SectionTitle"
+                    android:layout_marginTop="24dp"
+                    android:letterSpacing="0.18"
+                    android:text="WEATHER"
+                    android:textColor="#E8BE63" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    app:cardBackgroundColor="#B310162E"
+                    app:cardCornerRadius="24dp"
+                    app:strokeColor="#4DE8BE63"
+                    app:strokeWidth="1dp">
+
+                    <com.syedm.shiaclock.WeatherView
+                        android:id="@+id/weatherView"
+                        android:layout_width="match_parent"
+                        android:layout_height="520dp"
+                        android:background="@drawable/hero_bg" />
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <View
+            android:id="@+id/clockAdDivider"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#4DE8BE63"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:id="@+id/clockAdContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
+    </LinearLayout>
+</FrameLayout>

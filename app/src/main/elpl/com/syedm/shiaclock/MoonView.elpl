@@ -1,0 +1,198 @@
+package com.syedm.shiaclock
+
+use android.content.Context
+use android.content.SharedPreferences
+use android.util.AttributeSet
+use android.view.View
+use android.graphics.Canvas
+use android.graphics.Paint
+use android.graphics.Color
+use java.lang.Math
+use java.lang.System
+use android.graphics.Path
+use java.time.LocalDate
+use java.time.chrono.HijrahDate
+use java.lang.Integer
+
+public class MoonView extends View {
+
+    let paint: Paint
+
+
+    public function MoonView(Context context, AttributeSet attrs) {
+        super(context, attrs)
+        paint be new Paint(1)
+    }
+
+    @override
+    protected function onDraw(Canvas canvas): Void {
+        super.onDraw(canvas)
+        let ctx: Context be getContext()
+        let prefs: SharedPreferences be ctx.getSharedPreferences("shia_clock_prefs", 0)
+        let lat: Double be prefs.getFloat("lat", 0.0f)
+        let lng: Double be prefs.getFloat("lng", 0.0f)
+
+        let rad: Double be 0.017453292519943295
+        let d: Double be System.currentTimeMillis() divide 86400000.0 subtract 10957.5
+        let ob: Double be rad multiply 23.4397
+
+        let ml: Double be rad multiply (218.316 add (13.176396 multiply d))
+        let mm: Double be rad multiply (134.963 add (13.064993 multiply d))
+        let mf: Double be rad multiply (93.272 add (13.229350 multiply d))
+        let l: Double be ml add (rad multiply 6.289 multiply Math.sin(mm))
+        let b: Double be rad multiply 5.128 multiply Math.sin(mf)
+        let dist: Double be 385001.0 subtract (20905.0 multiply Math.cos(mm))
+        let ra: Double be Math.atan2((Math.sin(l) multiply Math.cos(ob)) subtract (Math.tan(b) multiply Math.sin(ob)), Math.cos(l))
+        let decl: Double be Math.asin((Math.sin(b) multiply Math.cos(ob)) add (Math.cos(b) multiply Math.sin(ob) multiply Math.sin(l)))
+
+        let sm: Double be rad multiply (357.5291 add (0.98560028 multiply d))
+        let centre: Double be rad multiply ((1.9148 multiply Math.sin(sm)) add (0.02 multiply Math.sin(2.0 multiply sm)))
+        let sl: Double be sm add centre add (rad multiply 282.9372)
+        let sdec: Double be Math.asin(Math.sin(ob) multiply Math.sin(sl))
+        let sra: Double be Math.atan2(Math.sin(sl) multiply Math.cos(ob), Math.cos(sl))
+
+        let elong: Double be Math.acos((Math.sin(sdec) multiply Math.sin(decl)) add (Math.cos(sdec) multiply Math.cos(decl) multiply Math.cos(sra subtract ra)))
+        let inc: Double be Math.atan2(149598000.0 multiply Math.sin(elong), dist subtract (149598000.0 multiply Math.cos(elong)))
+        let side: Double be Math.atan2(Math.cos(sdec) multiply Math.sin(sra subtract ra), (Math.sin(sdec) multiply Math.cos(decl)) subtract (Math.cos(sdec) multiply Math.sin(decl) multiply Math.cos(sra subtract ra)))
+        let lit: Double be (1.0 add Math.cos(inc)) multiply 50.0
+        let turn: Double be inc divide 6.283185307179586
+        if (side is less than 0.0) then { turn be 0.0 subtract turn }
+        let phase: Double be 0.5 add turn
+        let age: Double be phase multiply 29.53
+
+        let hourAngle: Double be (rad multiply (280.16 add (360.9856235 multiply d))) add (rad multiply lng) subtract ra
+        let phi: Double be rad multiply lat
+        let alt: Double be Math.asin((Math.sin(phi) multiply Math.sin(decl)) add (Math.cos(phi) multiply Math.cos(decl) multiply Math.cos(hourAngle))) divide rad
+
+        let label: String be "Waxing Crescent"
+        if (age is greater than or equal to 6.5) then { label be "First Quarter" }
+        if (age is greater than or equal to 8.5) then { label be "Waxing Gibbous" }
+        if (age is greater than or equal to 14.0) then { label be "Full Moon" }
+        if (age is greater than or equal to 16.0) then { label be "Waning Gibbous" }
+        if (age is greater than or equal to 21.0) then { label be "Last Quarter" }
+        if (age is greater than or equal to 23.5) then { label be "Waning Crescent" }
+        if (age is less than 1.0 or age is greater than or equal to 28.5) then { label be "New Moon" }
+
+        let w: Int be getWidth()
+        let cx: Double be w divide 2.0
+        let r: Double be w divide 5.0
+        let cy: Double be r add 30.0
+
+              // glow
+              paint.setColor(Color.parseColor("#09FFFFFF"))
+              let g: Int be 12
+              while (g is greater than 0) {
+                  canvas.drawCircle((Float) cx, (Float) cy, (Float) (r add (r multiply 0.022 multiply g)), paint)
+                  g sels 1
+              }
+
+              // bright disc
+              paint.setColor(Color.parseColor("#FFFFFF"))
+              canvas.drawCircle((Float) cx, (Float) cy, (Float) r, paint)
+
+              // soft edge of the shadow, then its dark core
+              let k: Int be 8
+              while (k is greater than 0) {
+                  shade(canvas, cx, cy, r, phase, r multiply 0.025 multiply k, "#22060A1C")
+                  k sels 1
+              }
+              shade(canvas, cx, cy, r, phase, 0.0, "#FF060A1C")
+
+        paint.setColor(Color.parseColor("#FFF7E8"))
+        paint.setTextSize((Float) (w divide 24.0))
+        let x: Float be (Float) (w divide 12.0)
+        let y: Double be cy add r add (w divide 10.0)
+        let gap: Double be w divide 17.0
+        canvas.drawText("🌙 " label, x, (Float) y, paint)
+        canvas.drawText("🌗 Illumination: " (Math.round(lit multiply 10.0) divide 10.0) "%", x, (Float) (y add gap), paint)
+        canvas.drawText("📈 Altitude: " (Math.round(alt multiply 10.0) divide 10.0) "°", x, (Float) (y add (gap multiply 2.0)), paint)
+        canvas.drawText("⏳ Age: " (Math.round(age multiply 10.0) divide 10.0) " days", x, (Float) (y add (gap multiply 3.0)), paint)
+
+                let seen: String be "✅ Moon visible"
+                let tint: String be "#8CE99A"
+                let code: Int be prefs.getInt("wcode", 0)
+                if (code is greater than or equal to 3) then {
+                    seen be "☁️ Up, but may be hidden by cloud"
+                    tint be "#C9D4EC"
+                }
+                if (lit is less than 1.0) then {
+                    seen be "🌑 Too thin to see"
+                    tint be "#FFD166"
+                }
+                if (alt is less than or equal to 0.0) then {
+                    seen be "❌ Not visible: below the horizon"
+                    tint be "#FF8787"
+                }
+                paint.setColor(Color.parseColor(tint))
+                canvas.drawText(seen, x, (Float) (y add (gap multiply 4.0)), paint)
+
+                        paint.setColor(Color.parseColor("#F1D79A"))
+                        canvas.drawText(eidLine(), x, (Float) (y add (gap multiply 5.0)), paint)
+
+
+         let delay: Long be 60000
+        postInvalidateDelayed(delay)
+    }
+
+        function eidLine(): String {
+            let today: LocalDate be LocalDate.now()
+            let n: Int be 0
+            while (n is less than 400) {
+                let later: LocalDate be today.plusDays((Long) n)
+                let hijri: HijrahDate be HijrahDate.from(later)
+                let stamp: String be hijri.toString()
+                let size: Int be stamp.length()
+                let mon: Int be Integer.parseInt(stamp.substring(size subtract 5, size subtract 3))
+                let dayNo: Int be Integer.parseInt(stamp.substring(size subtract 2))
+
+                let name: String be ""
+                if (mon is equal to 10 and dayNo is equal to 1) then { name be "Eid al-Fitr" }
+                if (mon is equal to 12 and dayNo is equal to 10) then { name be "Eid al-Adha" }
+                if (mon is equal to 12 and dayNo is equal to 18) then { name be "Eid al-Ghadeer" }
+
+                if (not name.equals("")) then {
+                    if (n is equal to 0) then { return "🎉 Eid Mubarak! " name }
+                    if (n is equal to 1) then { return "🕌 Likely " name " tomorrow" }
+                    return "🕌 " name " in about " n " days"
+                }
+                n pels 1
+            }
+            return ""
+        }
+
+        function shade(Canvas canvas, Double cx, Double cy, Double r, Double phase, Double soft, String color): Void {
+            let curve: Double be Math.cos(phase multiply 6.283185307179586)
+            let side: Double be 1.0
+            if (phase is less than or equal to 0.5) then { side be 0.0 subtract 1.0 }
+
+            let path: Path be new Path()
+            path.moveTo((Float) cx, (Float) (cy subtract r))
+
+            // outer rim, top to bottom
+            let i: Int be 1
+            while (i is less than or equal to 60) {
+                let t: Double be i multiply 0.05235987755982988
+                let x: Double be cx add (side multiply r multiply Math.sin(t))
+                let y: Double be cy subtract (r multiply Math.cos(t))
+                path.lineTo((Float) x, (Float) y)
+                i pels 1
+            }
+
+            // shadow boundary, bottom to top
+            let j: Int be 59
+            while (j is greater than 0) {
+                let T: Double be j multiply 0.05235987755982988
+                let half: Double be r multiply Math.sin(T)
+                let edge: Double be (0.0 subtract (half multiply curve)) subtract (soft multiply Math.sin(T))
+                if (edge is less than (0.0 subtract half)) then { edge be 0.0 subtract half }
+                let X: Double be cx add (side multiply edge)
+                let Y: Double be cy subtract (r multiply Math.cos(T))
+                path.lineTo((Float) X, (Float) Y)
+                j sels 1
+            }
+
+            path.close()
+            paint.setColor(Color.parseColor(color))
+            canvas.drawPath(path, paint)
+        }
+}

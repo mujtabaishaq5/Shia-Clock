@@ -1,0 +1,51 @@
+package com.syedm.shiaclock
+
+use android.app.Dialog
+use android.content.Context
+use android.content.Intent
+use android.view.View
+use android.view.Window
+use android.widget.TextView
+use android.widget.Button
+use android.graphics.drawable.ColorDrawable
+
+public class PromptDialog implements View.OnClickListener {
+
+    let owner: Context
+    let dialog: Dialog
+    let target: Intent
+    let action: Button
+
+    public function PromptDialog(Context context, Intent intent) {
+        owner be context
+        target be intent
+    }
+
+    public function show(String icon, String title, String message, String button): Void {
+        dialog be new Dialog(owner)
+        dialog.setContentView(R.layout.dialog_prompt)
+        let window: Window be dialog.getWindow()
+        let Clear: ColorDrawable be new ColorDrawable(0)
+        window.setBackgroundDrawable(Clear)
+
+        let iconView: TextView be dialog.findViewById(R.id.promptIcon)
+        let titleView: TextView be dialog.findViewById(R.id.promptTitle)
+        let textView: TextView be dialog.findViewById(R.id.promptText)
+        let close: TextView be dialog.findViewById(R.id.promptClose)
+        action be dialog.findViewById(R.id.promptAction)
+
+        iconView.setText(icon)
+        titleView.setText(title)
+        textView.setText(message)
+        action.setText(button)
+        action.setOnClickListener(this)
+        close.setOnClickListener(this)
+        dialog.show()
+    }
+
+    @override
+    public function onClick(View v): Void {
+        if (v is equal to action) then { owner.startActivity(target) }
+        dialog.dismiss()
+    }
+}

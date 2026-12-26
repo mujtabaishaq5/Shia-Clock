@@ -1,0 +1,90 @@
+package com.syedm.shiaclock
+
+use android.app.AlarmManager
+use android.app.Notification
+use android.app.Notification.Builder
+use android.app.NotificationChannel
+use android.app.NotificationManager
+use android.app.PendingIntent
+use android.content.BroadcastReceiver
+use android.content.Context
+use android.content.Intent
+use android.content.SharedPreferences
+use android.net.Uri
+use android.os.Build
+use java.lang.Math
+use java.lang.System
+use java.text.SimpleDateFormat
+use java.util.Date
+use java.util.Locale
+
+public class PrayerAlarm extends BroadcastReceiver {
+
+    @override
+    public function onReceive(Context context, Intent intent): Void {
+        let action: String be intent.getAction()
+        if (action is equal to null) then { return }
+        if (action.equals("com.syedm.shiaclock.PRAYER")) then {
+            post(context, intent.getStringExtra("name"), intent.getStringExtra("at"))
+        }
+        schedule(context)
+    }
+
+    public function schedule(Context context): Void {
+        let prefs: SharedPreferences be context.getSharedPreferences("shia_clock_prefs", 0)
+        if (not prefs.contains("lat")) then { return }
+        let lat: Double be prefs.getFloat("lat", 0.0f)
+        let lng: Double be prefs.getFloat("lng", 0.0f)
+        let engine: PrayerTimeEngine be new PrayerTimeEngine()
+        let manager: AlarmManager be (AlarmManager) context.getSystemService(Context.ALARM_SERVICE)
+        let fmt: SimpleDateFormat be new SimpleDateFormat("h:mm a", Locale.US)
+
+        Array<String> names be ["Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha"]
+        let day: Int be 0
+        while (day is less than 2) {
+            let Times: Array<Double> be engine.calculateDay(lat, lng, day)
+            let start: Double be (Double) engine.dayStartMillis(day)
+            let i: Int be 0
+            while (i is less than 6) {
+                let hours: Double be Times[i]
+                let moment: Double be start add (hours multiply 3600000.0)
+                if (i not equal to 1 and hours is greater than or equal to 0.0 and moment is greater than System.currentTimeMillis()) then {
+                    let alert: Intent be new Intent(context, PrayerAlarm.class)
+                    alert.setAction("com.syedm.shiaclock.PRAYER")
+                    alert.putExtra("name", names[i])
+                    let shown: String be fmt.format(new Date(Math.round(moment add 30000.0)))
+                    alert.putExtra("at", shown)
+                    let pending: PendingIntent be PendingIntent.getBroadcast(context, 200 add (day multiply 6) add i, alert, PendingIntent.FLAG_UPDATE_CURRENT add PendingIntent.FLAG_IMMUTABLE)
+                    let exact: Boolean be true
+                    if (Build.VERSION.SDK_INT is greater than or equal to 31) then { exact be manager.canScheduleExactAlarms() }
+                    if (exact) then {
+                        manager.setExactAndAllowWhileIdle(0, (Long) moment, pending)
+                    } otherwise {
+                        manager.setAndAllowWhileIdle(0, (Long) moment, pending)
+                    }
+                }
+                i pels 1
+            }
+            day pels 1
+        }
+    }
+
+    function post(Context context, String name, String shown): Void {
+        let manager: NotificationManager be (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE)
+        let channel: NotificationChannel be new NotificationChannel("prayer_times", "Prayer times", 4)
+        let tone: Uri be Uri.parse("android.resource://com.syedm.shiaclock/raw/ping")
+        channel.setSound(tone, null)
+        manager.createNotificationChannel(channel)
+
+        let open: Intent be new Intent(context, MainActivity.class)
+        let tap: PendingIntent be PendingIntent.getActivity(context, 300, open, PendingIntent.FLAG_IMMUTABLE)
+        let builder: Notification.Builder be new Notification.Builder(context, "prayer_times")
+        builder.setSmallIcon(R.drawable.ic_notify)
+        builder.setContentTitle(name " time: " shown)
+        builder.setContentText("It's time for " name " prayer")
+        builder.setContentIntent(tap)
+        builder.setAutoCancel(true)
+        let note: Notification be builder.build()
+        manager.notify(name.hashCode(), note)
+    }
+}

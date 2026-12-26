@@ -1,0 +1,13 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="300dp" android:layout_height="wrap_content" android:orientation="vertical"
+    android:gravity="center" android:padding="24dp" android:background="@drawable/hero_bg">
+    <TextView android:id="@+id/promptIcon" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="44sp" />
+    <TextView android:id="@+id/promptTitle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:gravity="center" android:textColor="#F1D79A" android:textSize="20sp" android:textStyle="bold" />
+    <TextView android:id="@+id/promptText" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="10dp" android:gravity="center" android:textColor="#C9D4EC" android:textSize="15sp" />
+    <com.google.android.material.button.MaterialButton android:id="@+id/promptAction" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:layout_marginTop="18dp" />
+    <TextView android:id="@+id/promptClose" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:padding="12dp" android:text="Not now" android:textColor="#8C9AB8" />
+</LinearLayout>

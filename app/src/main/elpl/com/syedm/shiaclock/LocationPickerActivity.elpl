@@ -1,0 +1,100 @@
+package com.syedm.shiaclock
+
+use androidx.appcompat.app.AppCompatActivity
+use androidx.activity.EdgeToEdge
+use android.content.Context
+use android.content.SharedPreferences
+use android.os.Bundle
+use android.view.View
+use android.widget.Button
+use android.widget.EditText
+use android.widget.LinearLayout
+use android.widget.Toast
+use java.lang.Double
+use java.lang.Float
+
+public class LocationPickerActivity extends AppCompatActivity implements View.OnClickListener {
+
+    let PREFS_NAME: String be "shia_clock_prefs"
+
+    let etLat: EditText
+    let etLng: EditText
+    let btnSave: Button
+    let btnNajaf: Button
+    let btnKarbala: Button
+
+    @override
+    protected function onCreate(Bundle savedInstanceState): Void {
+        super.onCreate(savedInstanceState)
+        EdgeToEdge.enable(this)
+
+        let root: LinearLayout be new LinearLayout(this)
+        root.setOrientation(LinearLayout.VERTICAL)
+        root.setPadding(48, 96, 48, 48)
+
+        etLat be new EditText(this)
+        etLat.setHint("Latitude (e.g. 33.3152)")
+        root.addView(etLat)
+
+        etLng be new EditText(this)
+        etLng.setHint("Longitude (e.g. 44.3661)")
+        root.addView(etLng)
+
+        btnSave be new Button(this)
+        btnSave.setText("Save Coordinates")
+        root.addView(btnSave)
+
+        btnNajaf be new Button(this)
+        btnNajaf.setText("Preset: Najaf (31.9960, 44.3140)")
+        root.addView(btnNajaf)
+
+        btnKarbala be new Button(this)
+        btnKarbala.setText("Preset: Karbala (32.6160, 44.0249)")
+        root.addView(btnKarbala)
+
+        setContentView(root)
+
+        let prefs: SharedPreferences be getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.contains("lat") and prefs.contains("lng")) then {
+            etLat.setText("" prefs.getFloat("lat", 0.0f))
+            etLng.setText("" prefs.getFloat("lng", 0.0f))
+        }
+
+        btnNajaf.setOnClickListener(this)
+        btnKarbala.setOnClickListener(this)
+        btnSave.setOnClickListener(this)
+    }
+
+    @override
+    public function onClick(View v): Void {
+        if (v is equal to btnNajaf) then {
+            saveCoords(31.9960, 44.3140)
+            return
+        }
+        if (v is equal to btnKarbala) then {
+            saveCoords(32.6160, 44.0249)
+            return
+        }
+        if (v is equal to btnSave) then {
+            let latStr: String be etLat.getText().toString().trim()
+            let lngStr: String be etLng.getText().toString().trim()
+            let latVal: Double be Double.parseDouble(latStr)
+            let lngVal: Double be Double.parseDouble(lngStr)
+            if (latVal is less than -90.0 or latVal is greater than 90.0 or lngVal is less than -180.0 or lngVal is greater than 180.0) then {
+                Toast.makeText(this, "Invalid coordinates", Toast.LENGTH_SHORT).show()
+                return
+            }
+            saveCoords(latVal, lngVal)
+        }
+    }
+
+    function saveCoords(Double lat, Double lng): Void {
+        let prefs: SharedPreferences be getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        let editor: SharedPreferences.Editor be prefs.edit()
+        editor.putFloat("lat", (Float) lat)
+        editor.putFloat("lng", (Float) lng)
+        editor.apply()
+        finish()
+    }
+}
+

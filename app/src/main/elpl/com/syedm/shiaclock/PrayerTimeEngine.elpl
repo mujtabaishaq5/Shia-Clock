@@ -1,0 +1,179 @@
+package com.syedm.shiaclock
+
+use java.lang.Math
+use java.util.Calendar
+use java.util.TimeZone
+
+public class PrayerTimeEngine {
+
+    public static let IDX_FAJR: Int be 0
+    public static let IDX_SUNRISE: Int be 1
+    public static let IDX_ZUHR: Int be 2
+    public static let IDX_ASR: Int be 3
+    public static let IDX_MAGHRIB: Int be 4
+    public static let IDX_ISHA: Int be 5
+    public static let IDX_SUNSET: Int be 6
+
+    // Ja'fari defaults (degrees below horizon)
+    let fajrAngle: Double be -16.0
+    let maghribAngle: Double be -4.0
+    let ishaAngle: Double be -14.0
+    let horizonAngle: Double be -0.833
+
+    // Optional per-prayer minute adjustments (positive = later, negative = earlier)
+    let fajrOffsetMin: Double
+    let sunriseOffsetMin: Double
+    let zuhrOffsetMin: Double
+    let asrOffsetMin: Double
+    let maghribOffsetMin: Double
+    let ishaOffsetMin: Double
+    let sunsetOffsetMin: Double
+
+       public function PrayerTimeEngine() {
+           fajrAngle be 0.0 subtract 16.0
+           maghribAngle be 0.0 subtract 4.0
+           ishaAngle be 0.0 subtract 14.0
+           horizonAngle be 0.0 subtract 0.833
+       }
+
+    public function setAngles(Double fajrDeg, Double maghribDeg, Double ishaDeg): Void {
+        if (fajrDeg is less than 0.0) then {
+            fajrAngle be fajrDeg
+        } otherwise {
+            fajrAngle be 0.0 subtract fajrDeg
+        }
+
+        if (maghribDeg is less than 0.0) then {
+            maghribAngle be maghribDeg
+        } otherwise {
+            maghribAngle be 0.0 subtract maghribDeg
+        }
+
+        if (ishaDeg is less than 0.0) then {
+            ishaAngle be ishaDeg
+        } otherwise {
+            ishaAngle be 0.0 subtract ishaDeg
+        }
+    }
+
+    public function setOffsetsMinutes(
+        Double fajrMin,
+        Double sunriseMin,
+        Double zuhrMin,
+        Double asrMin,
+        Double maghribMin,
+        Double ishaMin,
+        Double sunsetMin
+    ): Void {
+        fajrOffsetMin be fajrMin
+        sunriseOffsetMin be sunriseMin
+        zuhrOffsetMin be zuhrMin
+        asrOffsetMin be asrMin
+        maghribOffsetMin be maghribMin
+        ishaOffsetMin be ishaMin
+        sunsetOffsetMin be sunsetMin
+    }
+
+    public function dayStartMillis(Int offsetDays): Double {
+        let cal: Calendar be Calendar.getInstance()
+        cal.add(Calendar.DAY_OF_MONTH, offsetDays)
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
+        return cal.getTimeInMillis()
+    }
+
+    // Returns local clock hours; -1.0 when undefined at extreme latitudes
+    public function calculateDay(Double lat, Double lng, Int offsetDays): Array<Double> {
+        let noonMillis: Double be dayStartMillis(offsetDays) add 43200000.0
+        let tz: Double be TimeZone.getDefault().getOffset((Long) noonMillis) divide 3600000.0
+        let d: Double be noonMillis divide 86400000.0 add 2440587.5 subtract 2451545.0
+
+        let g: Double be Math.toRadians(357.529 add 0.98560028 multiply d)
+        let q: Double be 280.459 add 0.98564736 multiply d
+        let l: Double be Math.toRadians(q add 1.915 multiply Math.sin(g) add 0.020 multiply Math.sin(2.0 multiply g))
+        let e: Double be Math.toRadians(23.439 subtract 0.00000036 multiply d)
+        let ra: Double be Math.toDegrees(Math.atan2(Math.cos(e) multiply Math.sin(l), Math.cos(l))) divide 15.0
+        let dec: Double be Math.asin(Math.sin(e) multiply Math.sin(l))
+        let eqt: Double be q divide 15.0 subtract ra
+        eqt be eqt subtract 24.0 multiply Math.floor(eqt divide 24.0 add 0.5)
+
+        let noon: Double be 12.0 add tz subtract lng divide 15.0 subtract eqt
+        let phi: Double be Math.toRadians(lat)
+
+        let horizon: Double be hourAngle(horizonAngle, phi, dec)
+        if (horizon is less than 0.0) then {
+            let polarNoon: Double be applyOffset(noon, zuhrOffsetMin)
+            Array<Double> polar be [-1.0, -1.0, polarNoon, -1.0, -1.0, -1.0, -1.0]
+            return polar
+        }
+
+        let sunrise: Double be noon subtract horizon
+        let sunset: Double be noon add horizon
+        let night: Double be 24.0 subtract 2.0 multiply horizon
+
+        let asrAlt: Double be Math.toDegrees(Math.atan(1.0 divide (1.0 add Math.tan(Math.abs(phi subtract dec)))))
+        let asr: Double be noon add hourAngle(asrAlt, phi, dec)
+
+        let fajrCapAngle: Double be Math.abs(fajrAngle)
+        let maghribCapAngle: Double be Math.abs(maghribAngle)
+        let ishaCapAngle: Double be Math.abs(ishaAngle)
+
+        let fajr: Double be noon subtract limited(hourAngle(fajrAngle, phi, dec), horizon, night, fajrCapAngle)
+        let maghrib: Double be noon add limited(hourAngle(maghribAngle, phi, dec), horizon, night, maghribCapAngle)
+        let isha: Double be noon add limited(hourAngle(ishaAngle, phi, dec), horizon, night, ishaCapAngle)
+
+        Array<Double> result be [
+            applyOffset(fajr, fajrOffsetMin),
+            applyOffset(sunrise, sunriseOffsetMin),
+            applyOffset(noon, zuhrOffsetMin),
+            applyOffset(asr, asrOffsetMin),
+            applyOffset(maghrib, maghribOffsetMin),
+            applyOffset(isha, ishaOffsetMin),
+            applyOffset(sunset, sunsetOffsetMin)
+        ]
+        return result
+    }
+
+    public function jafariMidnightHours(Double lat, Double lng): Double {
+        let today: Array<Double> be calculateDay(lat, lng, 0)
+        let tomorrow: Array<Double> be calculateDay(lat, lng, 1)
+       let maghrib: Double be today[IDX_SUNSET]
+        let nextFajr: Double be tomorrow[IDX_FAJR]
+        if (maghrib is less than 0.0 or nextFajr is less than 0.0) then {
+            return -1.0
+        }
+        return maghrib add ((nextFajr add 24.0 subtract maghrib) divide 2.0)
+    }
+
+    public function timeMillis(Double dayStartMs, Double clockHours): Double {
+        if (clockHours is less than 0.0) then {
+            return -1.0
+        }
+        return dayStartMs add (clockHours multiply 3600000.0)
+    }
+
+    function applyOffset(Double hours, Double offsetMinutes): Double {
+        if (hours is less than 0.0) then {
+            return -1.0
+        }
+        return hours add (offsetMinutes divide 60.0)
+    }
+
+    function hourAngle(Double altitude, Double phi, Double dec): Double {
+        let c: Double be (Math.sin(Math.toRadians(altitude)) subtract Math.sin(phi) multiply Math.sin(dec)) divide (Math.cos(phi) multiply Math.cos(dec))
+        if (c is greater than 1.0 or c is less than -1.0) then {
+            return -1.0
+        }
+        return Math.toDegrees(Math.acos(c)) divide 15.0
+    }
+
+    function limited(Double angleHours, Double horizon, Double night, Double angle): Double {
+        let cap: Double be horizon add (night multiply angle divide 60.0)
+        if (angleHours is less than 0.0 or angleHours is greater than cap) then {
+            return cap
+        }
+        return angleHours
+    }
+}

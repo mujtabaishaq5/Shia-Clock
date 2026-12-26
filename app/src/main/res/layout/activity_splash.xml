@@ -1,0 +1,13 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="#050816">
+    <ImageView android:id="@+id/splashArt" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop" android:src="@drawable/shia" android:contentDescription="@null" />
+    <TextView android:id="@+id/splashTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom" android:layout_marginBottom="96dp" android:gravity="center" android:alpha="0"
+        android:text="Shia Clock" android:textColor="#F1D79A" android:textSize="40sp" android:fontFamily="serif"
+        android:textStyle="italic" android:shadowColor="#CC000000" android:shadowRadius="16" />
+    <TextView android:id="@+id/splashVersion" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom" android:layout_marginBottom="48dp" android:gravity="center"
+        android:textColor="#99C9D4EC" android:textSize="12sp" android:fontFamily="serif-monospace"
+        android:letterSpacing="0.1" />
+</FrameLayout>

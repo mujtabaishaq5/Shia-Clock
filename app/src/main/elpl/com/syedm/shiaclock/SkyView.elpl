@@ -1,0 +1,161 @@
+package com.syedm.shiaclock
+
+use android.content.Context
+use android.content.SharedPreferences
+use android.util.AttributeSet
+use android.view.View
+use android.graphics.Canvas
+use android.graphics.Paint
+use android.graphics.Color
+use java.util.Calendar
+
+public class SkyView extends View {
+
+    let paint: Paint
+    let tick: Int be 0
+    let testCode: Int be -1
+
+    public function SkyView(Context context, AttributeSet attrs) {
+        super(context, attrs)
+        paint be new Paint(1)
+    }
+
+    @override
+    protected function onDraw(Canvas canvas): Void {
+        super.onDraw(canvas)
+        let w: Int be getWidth()
+        let h: Int be getHeight()
+        let ctx: Context be getContext()
+        let prefs: SharedPreferences be ctx.getSharedPreferences("shia_clock_prefs", 0)
+
+        let sunrise: Double be 6.0
+        let sunset: Double be 18.0
+        if (prefs.contains("lat")) then {
+            let lat: Double be prefs.getFloat("lat", 0.0f)
+            let lng: Double be prefs.getFloat("lng", 0.0f)
+            let engine: PrayerTimeEngine be new PrayerTimeEngine()
+            let today: Array<Double> be engine.calculateDay(lat, lng, 0)
+            if (today[1] is greater than or equal to 0.0) then {
+                sunrise be today[1]
+                sunset be today[6]
+            }
+        }
+
+        let cal: Calendar be Calendar.getInstance()
+        let hour: Int be cal.get(Calendar.HOUR_OF_DAY)
+        let minute: Int be cal.get(Calendar.MINUTE)
+        let now: Double be hour add (minute divide 60.0)
+        let twilight: Double be 10.0 divide 60.0
+
+        let top: String be "#020617"
+        let bottom: String be "#020617"
+        let stars: Boolean be false
+
+        if (now is greater than or equal to (sunrise subtract twilight) and now is less than sunrise) then {
+            top be "#1E1B4B"
+            bottom be "#F59E0B"
+        } otherwise {
+            if (now is greater than or equal to sunset and now is less than (sunset add twilight)) then {
+                top be "#FF8A65"
+                bottom be "#6A1B9A"
+            } otherwise {
+                if (now is greater than or equal to sunrise and now is less than sunset) then {
+                    let progress: Double be (now subtract sunrise) divide (sunset subtract sunrise)
+                    top be "#87CEEB"
+                    bottom be "#E0F7FA"
+                    if (progress is less than 0.25) then {
+                        top be "#FFE57F"
+                        bottom be "#FFCC80"
+                    }
+                    if (progress is greater than or equal to 0.75) then {
+                        top be "#FF8A65"
+                        bottom be "#6A1B9A"
+                    }
+                } otherwise {
+                    stars be now is greater than or equal to (sunset add 2.5) or now is less than sunrise
+                }
+            }
+        }
+
+        let c1: Int be Color.parseColor(top)
+        let c2: Int be Color.parseColor(bottom)
+        let b: Int be 0
+        while (b is less than 48) {
+            let f: Double be b divide 47.0
+            let red: Int be mix(Color.red(c1), Color.red(c2), f)
+            let green: Int be mix(Color.green(c1), Color.green(c2), f)
+            let blue: Int be mix(Color.blue(c1), Color.blue(c2), f)
+            paint.setColor(Color.rgb(red, green, blue))
+            canvas.drawRect(0.0f, (Float) (b multiply h divide 48.0), (Float) w, (Float) ((b add 1) multiply h divide 48.0), paint)
+            b pels 1
+        }
+                // soft tint so text stays readable on a bright sky
+                paint.setColor(Color.parseColor("#4D020617"))
+                canvas.drawRect(0.0f, 0.0f, (Float) w, (Float) h, paint)
+
+        let code: Int be prefs.getInt("wcode", 0)
+        if (testCode is greater than or equal to 0) then { code be testCode }
+        let snow: Boolean be code is equal to 71 or code is equal to 73 or code is equal to 75
+        let storm: Boolean be code is equal to 65 or code is equal to 82 or code is greater than or equal to 95
+        let rain: Boolean be storm or (code is greater than or equal to 51 and code is less than or equal to 63) or code is equal to 80 or code is equal to 81
+        let cloudy: Boolean be rain or snow or (code is greater than or equal to 1 and code is less than or equal to 48)
+
+        tick pels 1
+
+        if (stars) then {
+            paint.setColor(Color.parseColor("#CCFFFFFF"))
+            let s: Int be 0
+            while (s is less than 90) {
+                canvas.drawCircle((Float) ((s multiply 197) mod w), (Float) ((s multiply 331) mod h), (Float) (1 add (s mod 3)), paint)
+                s pels 1
+            }
+        }
+
+        if (cloudy) then {
+            paint.setColor(Color.parseColor("#33CBD5E1"))
+            let k: Int be 0
+            while (k is less than 6) {
+                let x: Int be (k multiply 271 add tick) mod (w add 500)
+                let y: Int be 120 add ((k multiply 173) mod 500)
+                canvas.drawCircle((Float) (x subtract 250), (Float) y, 90.0f, paint)
+                canvas.drawCircle((Float) (x subtract 160), (Float) (y subtract 40), 110.0f, paint)
+                canvas.drawCircle((Float) (x subtract 60), (Float) y, 80.0f, paint)
+                k pels 1
+            }
+        }
+
+        if (rain or snow) then {
+            paint.setColor(Color.parseColor("#99DCEBFF"))
+            paint.setStrokeWidth(3.0f)
+            let d: Int be 0
+            while (d is less than 120) {
+                let x: Int be (d multiply 197) mod w
+                if (snow) then {
+                    let y: Int be (d multiply 331 add tick multiply 4) mod h
+                    canvas.drawCircle((Float) x, (Float) y, 5.0f, paint)
+                } otherwise {
+                    let y: Int be (d multiply 331 add tick multiply 35) mod h
+                    canvas.drawLine((Float) x, (Float) y, (Float) (x subtract 6), (Float) (y add 40), paint)
+                }
+                d pels 1
+            }
+        }
+
+        if (storm and (tick mod 90) is less than 3) then {
+            paint.setColor(Color.parseColor("#66FFFFFF"))
+            canvas.drawRect(0.0f, 0.0f, (Float) w, (Float) h, paint)
+        }
+        let delay_1: Long be 33
+        let delay_2: Long be 30000
+
+        if (cloudy) then {
+            postInvalidateDelayed(delay_1)
+        } otherwise {
+            postInvalidateDelayed(delay_2)
+        }
+    }
+
+    function mix(Int from, Int To, Double f): Int {
+        return (Int) (from add ((To subtract from) multiply f))
+    }
+}
